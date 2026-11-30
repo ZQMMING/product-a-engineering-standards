@@ -26,6 +26,19 @@
   };
 
   const isZh = () => document.documentElement.lang.startsWith('zh');
+  const ELEMENTS_ZH = { Wood: '木', Fire: '火', Earth: '土', Metal: '金', Water: '水' };
+  const element = (name) => (isZh() ? ELEMENTS_ZH[name] || name : name);
+  const TEN_GOD_EN = {
+    '比肩': 'Peer', '劫财': 'Rob Wealth', '食神': 'Eating God', '伤官': 'Hurting Officer',
+    '偏财': 'Indirect Wealth', '正财': 'Direct Wealth', '七杀': 'Seven Killings',
+    '正官': 'Direct Officer', '偏印': 'Indirect Resource', '正印': 'Direct Resource',
+    '日主': 'Day Master', DAY_MASTER: 'Day Master',
+  };
+  const tenGod = (value) => {
+    if (!value) return '';
+    if (isZh()) return value === 'DAY_MASTER' ? '日主' : value;
+    return TEN_GOD_EN[value] || value.replace(/_/g, ' ');
+  };
   const labels = () => isZh()
     ? { calculated: '引擎计算', unavailable: '暂不可用', loading: '计算中…', error: '计算失败', source: '计算来源' }
     : { calculated: 'ENGINE CALCULATED', unavailable: 'UNAVAILABLE', loading: 'CALCULATING…', error: 'CALCULATION FAILED', source: 'Calculation source' };
@@ -43,15 +56,35 @@
 
   function setNote(canonical, provenance, warnings) {
     const panel = document.querySelector('#sourceNote');
-    if (!panel) return;
-    const body = panel.querySelector('p');
-    if (!body) return;
-    const lines = [
-      `${labels().source}: ${provenance.gateway_version || 'engine-gateway'} · resolver ${canonical.resolver_version || '—'} · policy ${canonical.policy_version || '—'}`,
-      `True solar: ${canonical.true_solar_time} (${canonical.timezone}); location ${canonical.location && canonical.location.id}`,
-    ];
-    (warnings || []).forEach((w) => lines.push(`Warning: ${w}`));
-    body.textContent = lines.join(' · ');
+    if (!panel || !canonical) return;
+    const cell = (name) => panel.querySelector(`[data-field="${name}"]`);
+    const loc = canonical.location || {};
+    const civilRaw = canonical.civil_time || `${canonical.effective_date || ''}T${canonical.effective_time || ''}`;
+    const civil = civilRaw.replace('T', ' ').slice(0, 16);
+    const solar = canonical.effective_time || (canonical.true_solar_time || '').slice(11, 16);
+    if (cell('civil')) cell('civil').textContent = civil || '—';
+    if (cell('solar')) cell('solar').textContent = solar || '—';
+    if (cell('zone')) cell('zone').textContent = canonical.timezone || '—';
+    if (cell('place')) cell('place').textContent = loc.label || loc.id || '—';
+    if (cell('resolver')) cell('resolver').textContent = `${canonical.resolver_version || '—'} / ${canonical.policy_version || '—'}`;
+    const warn = document.querySelector('#sourceWarning');
+    if (warn) {
+      warn.textContent = (warnings || []).join(' · ');
+      warn.hidden = !(warnings && warnings.length);
+    }
+    panel.hidden = false;
+    const toggle = document.querySelector('#sourceToggle');
+    if (toggle) toggle.setAttribute('aria-expanded', 'true');
+    const glanceSolar = document.querySelector('#glanceTrueSolar');
+    if (glanceSolar) glanceSolar.textContent = solar || '—';
+    if (canonical.civil_time) {
+      const lang = document.documentElement.lang || 'en';
+      const dateText = new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(canonical.civil_time));
+      const birth = document.querySelector('#workspaceBirth');
+      const place = document.querySelector('#workspacePlace');
+      if (birth) birth.textContent = `${dateText} · ${canonical.civil_time.slice(11, 16)}`;
+      if (place && loc.label) place.textContent = loc.label;
+    }
   }
 
   function renderBazi(bazi) {
@@ -68,8 +101,8 @@
       const roman = card.querySelector('span');
       if (roman) roman.textContent = p.romanized;
       const el = card.querySelector('i');
-      if (el) el.textContent = `${p.stem.element} / ${p.branch.element}`;
-      card.dataset.tenGod = p.ten_god || '';
+      if (el) el.textContent = `${element(p.stem.element)} / ${element(p.branch.element)}`;
+      card.dataset.tenGod = tenGod(p.ten_god);
     });
 
     // Five element shares come from the engine balance, not from the browser.
@@ -94,16 +127,16 @@
         </button>`).join('');
     }
 
-    const glance = document.querySelectorAll('.aside-card .glance-row b');
-    if (glance.length >= 3) {
-      glance[0].textContent = byKey.year ? byKey.year.combined : glance[0].textContent;
-      glance[1].textContent = `${bazi.day_master.zh} · ${bazi.day_master.element}`;
-      glance[2].textContent = byKey.year ? byKey.year.stem.element : glance[2].textContent;
-    }
+    const glanceBirth = document.querySelector('#glanceBirthYear');
+    const glanceMaster = document.querySelector('#glanceDayMaster');
+    const glanceYearEl = document.querySelector('#glanceYearElement');
+    if (glanceBirth) glanceBirth.textContent = byKey.year ? byKey.year.combined : glanceBirth.textContent;
+    if (glanceMaster) glanceMaster.textContent = `${bazi.day_master.zh} · ${element(bazi.day_master.element)}`;
+    if (glanceYearEl) glanceYearEl.textContent = byKey.year ? element(byKey.year.stem.element) : glanceYearEl.textContent;
     window.__liveCharts = Object.assign(window.__liveCharts || {}, { bazi });
     renderPillarDetail(byKey[typeof activePillar === 'string' ? activePillar : 'year'] || byKey.year);
     document.querySelectorAll('.mini-heading span').forEach((el) => {
-      el.textContent = isZh() ? '引擎计算 · BASIC_VALIDATED' : 'ENGINE CALCULATED · BASIC_VALIDATED';
+      el.textContent = isZh() ? '引擎 · 基础校验' : 'ENGINE · BASIC VALIDATED';
     });
     const sideNote = document.querySelector('.workspace-side-note p');
     if (sideNote) {
@@ -125,7 +158,7 @@
         : '';
       const parts = [
         isZh() ? '天干十神' : 'Stem ten god',
-        pillar.ten_god || '—',
+        tenGod(pillar.ten_god) || '—',
         hidden,
         pillar.nayin ? (isZh() ? `纳音 ${pillar.nayin}` : `Na Yin ${pillar.nayin}`) : '',
       ].filter(Boolean);
@@ -134,7 +167,7 @@
     if (chips.length >= 3) {
       chips[0].textContent = `${isZh() ? '天干' : 'Stem'} · ${pillar.stem.zh}`;
       chips[1].textContent = `${isZh() ? '地支' : 'Branch'} · ${pillar.branch.zh}`;
-      chips[2].textContent = `${isZh() ? '五行' : 'Element'} · ${pillar.stem.element} / ${pillar.branch.element}`;
+      chips[2].textContent = `${isZh() ? '五行' : 'Element'} · ${element(pillar.stem.element)} / ${element(pillar.branch.element)}`;
     }
   }
 
@@ -150,10 +183,21 @@
       const starEl = cell.querySelector('b');
       if (starEl) starEl.textContent = p.major_stars.length ? p.major_stars.join('·') : (isZh() ? '无主星' : 'No major');
       cell.dataset.decadal = p.decadal && p.decadal.range ? `${p.decadal.range[0]}–${p.decadal.range[1]}` : '';
+      const majors = (p.stars || []).filter((s) => s.kind === 'major' && s.brightness);
+      let em = cell.querySelector('em');
+      if (!em) {
+        em = document.createElement('em');
+        cell.appendChild(em);
+      }
+      em.textContent = majors.map((s) => s.brightness).join(' · ');
+      em.hidden = majors.length === 0;
     });
     window.__liveCharts = Object.assign(window.__liveCharts || {}, { ziwei });
     const center = document.querySelector('.palace-center i');
-    if (center) center.textContent = 'ENGINE';
+    if (center) center.textContent = isZh() ? '引擎' : 'ENGINE';
+    const centerLabel = document.querySelector('.palace-center small');
+    if (centerLabel) centerLabel.textContent = isZh() ? '宫位' : 'PALACES';
+    document.querySelectorAll('.palace-cell > span').forEach((el) => { el.hidden = isZh(); });
     const active = byName[typeof activePalace === 'string' ? activePalace : '命宮'];
     if (active) renderPalaceDetail(active);
   }
@@ -165,17 +209,18 @@
     const chips = document.querySelectorAll('.palace-detail .detail-chips span');
     if (title) title.textContent = `${p.name} · ${p.branch || ''}`;
     if (text) {
-      const major = p.major_stars.length ? p.major_stars.join('、') : (isZh() ? '无主星' : 'none');
+      const major = (p.stars || []).filter((s) => s.kind === 'major').map((s) => `${s.name}${s.brightness ? `（${s.brightness}）` : ''}`).join('、') || (isZh() ? '无主星' : 'none');
       const minor = p.minor_stars.length ? p.minor_stars.join('、') : '—';
       const range = p.decadal && p.decadal.range ? `${p.decadal.range[0]}–${p.decadal.range[1]}` : '—';
+      const decade = p.decadal ? `${p.decadal.stem || ''}${p.decadal.branch || ''}${p.decadal.changsheng ? ` · ${p.decadal.changsheng}` : ''}` : '—';
       text.textContent = isZh()
-        ? `宫干 ${p.stem || '—'} · 主星 ${major} · 辅星 ${minor} · 大限 ${range}`
-        : `Palace stem ${p.stem || '—'} · major ${major} · minor ${minor} · decade ${range}`;
+        ? [`宫干 ${p.stem || '—'}${p.branch || ''}`, `主星 ${major}`, `辅星 ${minor}`, `大限 ${range} · ${decade}`].join('\n')
+        : [`Palace stem ${p.stem || '—'}${p.branch || ''}`, `Major ${major}`, `Minor ${minor}`, `Decade ${range} · ${decade}`].join('\n');
     }
     if (chips.length >= 3) {
       chips[0].textContent = `${isZh() ? '主星' : 'Major'} · ${p.major_stars.join('·') || '—'}`;
       chips[1].textContent = `${isZh() ? '四化' : 'Four transforms'} · ${(p.stars || []).filter((s) => s.mutagen).map((s) => `${s.name}${s.mutagen}`).join('·') || '—'}`;
-      chips[2].textContent = `${isZh() ? '大限' : 'Decade'} · ${p.decadal && p.decadal.range ? p.decadal.range.join('–') : '—'}`;
+      chips[2].textContent = `${isZh() ? '大限' : 'Decade'} · ${p.decadal && p.decadal.range ? `${p.decadal.range.join('–')} · ${p.decadal.stem || ''}${p.decadal.branch || ''}` : '—'}`;
     }
   }
 
@@ -185,31 +230,17 @@
     const foot = document.querySelector('.hex-footnote');
     if (foot) foot.textContent = isZh() ? '爻位与卦名由河洛引擎返回，不构成吉凶判断。' : 'Line positions and hexagram names are returned by the Heluo engine; no good/bad verdict is implied.';
     const evidence = document.querySelector('.source-mini b');
-    if (evidence) evidence.textContent = 'ENGINE · BASIC_VALIDATED';
+    if (evidence) evidence.textContent = isZh() ? '引擎 · 基础校验' : 'ENGINE · BASIC VALIDATED';
+    const seq = document.querySelector('#hexSequence');
+    if (seq) {
+      const items = [
+        [isZh() ? '先天' : 'Pre-Heaven', heluo.prenatal],
+        [isZh() ? (document.documentElement.lang === 'zh-Hant' ? '後天' : '后天') : 'Later-Heaven', heluo.postnatal],
+        [heluo.year ? `${isZh() ? '流年' : 'Annual'} ${heluo.year}` : (isZh() ? '流年' : 'Annual'), heluo.annual],
+      ];
+      seq.innerHTML = items.filter(([, h]) => h).map(([label, h]) => `<div class="hex-seq-row"><span>${label}</span><b>${h.name}</b><em>${isZh() ? '上' : 'upper'} ${h.upper} · ${isZh() ? '下' : 'lower'} ${h.lower}</em></div>`).join('');
+    }
     if (typeof renderHex === 'function') renderHex();
-  }
-
-  function wireHexLines() {
-    const lines = document.querySelector('#hexLines');
-    if (!lines) return;
-    lines.addEventListener('click', (event) => {
-      const button = event.target.closest('.hex-line');
-      if (!button || !window.__liveCharts || !window.__liveCharts.heluo) return;
-      const chart = window.__liveCharts.heluo;
-      const key = typeof activeHex === 'string' ? activeHex : 'pre';
-      const hex = key === 'pre' ? chart.prenatal : key === 'post' ? chart.postnatal : chart.annual;
-      if (!hex || !hex.lines) return;
-      const n = Number(button.dataset.line);
-      const value = hex.lines[n - 1];
-      setTimeout(() => {
-        const text = document.querySelector('#lineText');
-        if (!text) return;
-        const yuan = hex.yuantang_index === n ? (isZh() ? ' · 元堂（当前主爻）' : ' · yuan tang (active line)') : '';
-        text.textContent = isZh()
-          ? `${hex.name} 第 ${n} 爻 · ${value > 0 ? '阳爻' : '阴爻'}${yuan}`
-          : `${hex.name} line ${n} · ${value > 0 ? 'yang' : 'yin'}${yuan}`;
-      }, 0);
-    }, true);
   }
 
   function wireDetails() {
@@ -260,6 +291,9 @@
       api.system(session.session_id, 'heluo', body.year),
     ]);
     badge(labels().calculated, 'live');
+    window.__liveCanonical = session.canonical_input;
+    window.__liveProvenance = session.provenance || {};
+    window.__liveWarnings = session.warnings || [];
     renderBazi(bazi);
     renderZiwei(ziwei);
     renderHeluo(heluo);
@@ -273,9 +307,30 @@
     if (typeof showToast === 'function') showToast(message);
   }
 
+  function loadSample() {
+    if (!form) return;
+    form.querySelector('#birthDate').value = '1988-06-15';
+    form.querySelector('#birthTime').value = '08:30';
+    form.querySelector('#birthPlace').value = 'London';
+    form.querySelector('#birthTimezone').value = 'Europe/London';
+    form.querySelector('#birthSex').value = 'female';
+    form.querySelector('#timeAccuracy').value = 'exact';
+    calculate(form).catch(showFailure);
+  }
+
+  function refreshLive() {
+    badge(labels().calculated, 'live');
+    const charts = window.__liveCharts || {};
+    if (charts.bazi) renderBazi(charts.bazi);
+    if (charts.ziwei) renderZiwei(charts.ziwei);
+    if (charts.heluo) renderHeluo(charts.heluo);
+    if (window.__liveCanonical) setNote(window.__liveCanonical, window.__liveProvenance || {}, window.__liveWarnings || []);
+  }
+
   document.addEventListener('DOMContentLoaded', () => {
     wireDetails();
-    wireHexLines();
+    document.querySelector('#sampleChart')?.addEventListener('click', () => setTimeout(loadSample, 0));
+    document.querySelector('#languageSelect')?.addEventListener('change', () => setTimeout(refreshLive, 0));
     // QA entry: ?sample=1 opens the golden London chart through the real API.
     if (new URLSearchParams(location.search).get('sample') === '1' && form) {
       form.querySelector('#birthDate').value = '1988-06-15';

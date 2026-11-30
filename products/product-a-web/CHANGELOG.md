@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.8.0 — Workspace UI polish
+
+- Replaced the decorative aside quote with a live provenance strip: local civil time, true solar time, time zone, resolved place label and resolver/policy versions, plus engine warnings when present.
+- Added a true-solar-time row to “At a glance”; fixed the row indexing so Day Master and year element stay correct after the new row.
+- BaZi pillar cards now show the engine ten-god at the foot of each card, with English ten-god names and localized five-element labels (`Wood/木`).
+- Zi Wei palace cells now show stellar brightness (`旺/庙/陷/利`) beneath the major stars; detail copy includes brightness, decade stem/branch and growth phase; detail chips use a compact two-column grid.
+- Heluo detail now exposes upper/lower trigram and line state as factual rows, with the active line described from engine output instead of placeholder copy.
+- Reduced duplicated status pills, raised small-label sizes, and normalized `BASIC_VALIDATED` into readable “BASIC VALIDATED”.
+- Switching language re-renders live values instead of falling back to static placeholders; the top date and place also localize from the canonical civil time.
+- Updated misleading “illustrative placeholder” microcopy now that the workspace is engine-backed; the sample-chart button runs the real calculation instead of opening static data.
+
 ## 0.7.0 — Live engine wiring
 
 - Frontend no longer shows calculated placeholders: `live.js` posts the birth form to the A backend and renders only API-returned values (four pillars, ten gods, hidden stems, Na Yin, element shares, Da Yun, twelve palaces/stars/decades, pre-heaven/post-heaven/annual hexagrams and lines).

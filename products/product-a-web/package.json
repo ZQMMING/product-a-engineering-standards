@@ -1,6 +1,6 @@
 {
   "name": "liorin-product-a-web",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "private": true,
   "description": "LIORIN Product A website: prototype UI wired to the shared engine gateway",
   "scripts": {
