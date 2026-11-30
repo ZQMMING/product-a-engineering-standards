@@ -1,0 +1,10 @@
+{
+  "name": "liorin-product-a-web",
+  "version": "0.7.0",
+  "private": true,
+  "description": "LIORIN Product A website: prototype UI wired to the shared engine gateway",
+  "scripts": {
+    "start": "bash ../../platform/scripts/run-product-a.sh",
+    "test": "node --check app.js && node --check live.js && node tests/validate.js"
+  }
+}

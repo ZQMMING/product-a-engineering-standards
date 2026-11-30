@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://liorin.local/contracts/engine-gateway.v1.schema.json",
+  "title": "Engine Gateway v1 (v0 draft)",
+  "description": "请求/响应契约。实现见 engine-gateway/src/engine_gateway。v0 只承诺 BASIC_VALIDATED 能力。",
+  "type": "object",
+  "$defs": {
+    "birth": {
+      "type": "object",
+      "required": ["date"],
+      "additionalProperties": false,
+      "properties": {
+        "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "time": { "type": "string", "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$" },
+        "time_accuracy": { "enum": ["exact", "approx", "unknown"], "default": "exact" },
+        "calendar": { "enum": ["solar"], "default": "solar" },
+        "location": {
+          "type": "string",
+          "description": "registry 城市名/别名，或 \"lon,lat\""
+        },
+        "label": { "type": "string", "description": "location 的展示名；与 latitude/longitude 二选一" },
+        "latitude": { "type": "number", "minimum": -90, "maximum": 90 },
+        "longitude": { "type": "number", "minimum": -180, "maximum": 180 },
+        "timezone": { "type": "string", "description": "IANA 名；缺省由地点派生" }
+      }
+    },
+    "request": {
+      "type": "object",
+      "required": ["birth", "gender"],
+      "properties": {
+        "birth": { "$ref": "#/$defs/birth" },
+        "gender": { "enum": ["male", "female"] },
+        "systems": { "type": "array", "items": { "enum": ["bazi", "ziwei", "heluo"] }, "minItems": 1 },
+        "year": { "type": "integer", "minimum": 1900, "maximum": 2100 }
+      }
+    },
+    "canonical": {
+      "type": "object",
+      "required": ["effective_date", "effective_time", "timezone", "resolver_version", "policy_version"],
+      "properties": {
+        "effective_date": { "type": "string" },
+        "effective_time": { "type": "string" },
+        "true_solar_time": { "type": "string" },
+        "civil_time": { "type": "string" },
+        "timezone": { "type": "string" },
+        "traditional_hour": { "type": "string" },
+        "day_boundary": { "type": "string" },
+        "solar_time_policy": { "type": "string" },
+        "location_id": { "type": "string" },
+        "location": {
+          "type": "object",
+          "properties": { "label": { "type": "string" }, "id": { "type": "string" }, "latitude": { "type": "number" }, "longitude": { "type": "number" } }
+        },
+        "corrections": { "type": "object" },
+        "warnings": { "type": "array", "items": { "type": "string" } },
+        "gender": { "enum": ["male", "female"] },
+        "time_accuracy": { "enum": ["exact", "approx", "unknown"] }
+      }
+    },
+    "system": {
+      "type": "object",
+      "required": ["availability", "engine"],
+      "properties": {
+        "availability": { "enum": ["AVAILABLE", "UNAVAILABLE"] },
+        "engine": { "type": "string" },
+        "engine_version": { "type": ["string", "null"] },
+        "calculation_version": { "type": ["string", "null"] },
+        "reason": { "type": "string" },
+        "result": { "type": "object" }
+      }
+    },
+    "response": {
+      "type": "object",
+      "required": ["request_id", "canonical_input", "systems", "provenance"],
+      "properties": {
+        "request_id": { "type": "string" },
+        "canonical_input": { "$ref": "#/$defs/canonical" },
+        "systems": {
+          "type": "object",
+          "properties": {
+            "bazi": { "$ref": "#/$defs/system" },
+            "ziwei": { "$ref": "#/$defs/system" },
+            "heluo": { "$ref": "#/$defs/system" }
+          }
+        },
+        "provenance": {
+          "type": "object",
+          "required": ["gateway_version", "generated_at"],
+          "properties": {
+            "gateway_version": { "type": "string" },
+            "generated_at": { "type": "string" },
+            "resolver_version": { "type": "string" },
+            "policy_version": { "type": "string" }
+          }
+        }
+      }
+    },
+    "error": {
+      "type": "object",
+      "required": ["code", "message", "correlation_id", "field_errors", "retryable"],
+      "properties": {
+        "code": { "type": "string" },
+        "message": { "type": "string" },
+        "correlation_id": { "type": "string" },
+        "field_errors": { "type": "array", "items": { "type": "object" } },
+        "retryable": { "type": "boolean" }
+      }
+    }
+  }
+}
