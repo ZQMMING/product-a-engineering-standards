@@ -109,7 +109,9 @@ def parse_birth(payload: Any) -> BirthRequest:
 
     latitude = birth.get("latitude")
     longitude = birth.get("longitude")
-    label = birth.get("label") or birth.get("place")
+    # `place` is the legacy input name; `location` and `label` are accepted so
+    # the published contract and older clients keep working.
+    label = birth.get("label") or birth.get("place") or birth.get("location")
     if latitude is not None or longitude is not None:
         if not isinstance(latitude, (int, float)) or not isinstance(longitude, (int, float)):
             raise ApiError("invalid_location", "latitude/longitude must be numbers", field="birth.latitude")
