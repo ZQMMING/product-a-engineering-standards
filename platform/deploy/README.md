@@ -64,3 +64,14 @@ sudo systemctl disable --now shuntian-product-a shuntian-gateway   # 下线
 ## 6. 回滚
 
 `git -C shuntian-products checkout <tag>` 后重启对应单元；运行时层不随代码回滚，必要时重跑 `bootstrap-runtime.sh`。
+## 7. 本地备份（每日）
+
+```bash
+sudo bash platform/deploy/install-backup-timer.sh    # 装填并立即跑一次
+systemctl list-timers shuntian-backup.timer
+```
+
+- 默认目标 `/run/media/wisdom/500G/backups/auto/<时间戳>`，`--link-dest` 硬链接增量，只留最近 7 份，纯源码（排除 `.venv`/`node_modules`/`__pycache__`）。
+- 目标盘未挂载时服务直接失败退出，不会把快照写到系统盘。
+- 手动跑一次：`SRC=$HOME/项目/shuntian DST=/run/media/wisdom/500G/backups/auto bash platform/deploy/backup-local.sh`。
+- 首次全量约 471M，后续增量只占变化文件。

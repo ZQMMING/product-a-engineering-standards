@@ -22,8 +22,10 @@ run "engines/verify_all" bash "$ENGINES_ROOT/scripts/verify_all.sh"
 run "engine/verify_engines" bash "$ENGINE_ROOT/scripts/verify_engines.sh"
 
 # 3. ziping pytest + final_gate
-run "ziping/pytest" bash -c "cd '$ZIPING_ROOT' && python3 -m pytest -q"
-run "ziping/final_gate" bash -c "cd '$ZIPING_ROOT' && python3 tests/final_gate.py"
+ZIPING_PY="${ZIPING_PY:-$ZIPING_ROOT/.venv/bin/python}"
+[[ -x "$ZIPING_PY" ]] || ZIPING_PY=python3
+run "ziping/pytest" bash -c "cd '$ZIPING_ROOT' && '$ZIPING_PY' -m pytest -q"
+run "ziping/final_gate" bash -c "cd '$ZIPING_ROOT' && '$ZIPING_PY' tests/final_gate.py"
 
 # 4. gateway tests
 run "gateway/tests" bash "$REPO_ROOT/platform/scripts/test-gateway.sh"
