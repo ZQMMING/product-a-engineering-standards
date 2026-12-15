@@ -1,17 +1,19 @@
 # 顺天 · 发布与版本卫生（RELEASE.md）
 
-更新：2026-12-01 · 负责人：枢纽（平台与发布）
+更新：2026-12-15 · 换机迁移后（wisdom-ubuntu / 192.168.3.64）
 
 ## 1. 仓库与 remote（四仓）
 
 | 仓 | 路径 | HEAD | remote (mirror) | tag |
 |---|---|---|---|---|
-| engines（七包） | /run/media/.../shuntian/engines | b9d7c9d | /data/500G/git-mirrors/engines.git | baseline-20261201 |
-| engine（母仓） | /run/media/.../shuntian/engine | 4aeb047 | /data/500G/git-mirrors/engine.git | baseline-20261201 |
-| ziping（子平） | /run/media/.../shuntian/ziping | d7818a6 | /data/500G/git-mirrors/ziping.git | baseline-20261201 |
-| shuntian-products（产品层） | /home/dpx/shuntian-products | a8376b1 | /data/500G/git-mirrors/shuntian-products.git | baseline-20261201 |
+| engines（七包） | ~/项目/shuntian/engines | b9d7c9d | /run/media/wisdom/500G/git-mirrors/engines.git | baseline-20261201 |
+| engine（母仓） | ~/项目/shuntian/engine | 4aeb047 | /run/media/wisdom/500G/git-mirrors/engine.git | baseline-20261201 |
+| ziping（子平） | ~/项目/shuntian/ziping | d7818a6 | /run/media/wisdom/500G/git-mirrors/ziping.git | baseline-20261201 |
+| shuntian-products（产品层） | ~/项目/shuntian/shuntian-products | bdb79d2 | /run/media/wisdom/500G/git-mirrors/shuntian-products.git | baseline-20261201 |
 
 所有 remote 仅指向本地 bare 镜像，无外部托管/云账号。
+
+2026-12-15 迁移变更：项目根目录由 `/run/media/dpx/.../shuntian` 改为 `~/项目/shuntian`；镜像盘由 `/data/500G` 改为 `/run/media/wisdom/500G`（sdc1）；四仓 remote 已改指新路径。
 
 ## 2. 常用命令
 
@@ -25,15 +27,23 @@ git -C <repo> push mirror main
 git -C <repo> push mirror --tags
 
 # 一键发布检查
-ENGINES_ROOT=/run/media/dpx/57243014-92a3-4d13-9c1d-f9d6f87fc2a2/shuntian/engines \
-  bash /home/dpx/shuntian-products/platform/scripts/release_check.sh
+ENGINES_ROOT=$HOME/项目/shuntian/engines \
+  bash $HOME/项目/shuntian/shuntian-products/platform/scripts/release_check.sh
+
+# 运行时重建（换机/迁移后，.venv 不入 git 不入备份）
+ENGINES_ROOT=$HOME/项目/shuntian/engines \
+  bash $HOME/项目/shuntian/shuntian-products/platform/deploy/bootstrap-runtime.sh
+
+# 安装/更新 systemd 服务（网关 127.0.0.1:8710 / A 站 0.0.0.0:8711）
+ENGINES_ROOT=$HOME/项目/shuntian/engines \
+  bash $HOME/项目/shuntian/shuntian-products/platform/deploy/install-services.sh
 ```
 
 ## 3. 回滚方式
 
 - 代码回滚：`git -C <repo> checkout baseline-20261201`（只读）或新建分支 `git checkout -b rollback-<date> baseline-20261201`。
-- 镜像恢复：`git clone /data/500G/git-mirrors/<name>.git <dest>`。
-- rsync 快照：/data/500G/backups/shuntian-20261201（源码异地备份，非 git）。
+- 镜像恢复：`git clone /run/media/wisdom/500G/git-mirrors/<name>.git <dest>`。
+- rsync 快照：/run/media/wisdom/500G/backups/pre-hardware-20261204（唯一含 content/qa 的全量快照，不含 .venv/node_modules）。
 - 严禁 rebase/reset/force push；如需回退用 revert 提交。
 
 ## 4. CI / 发布检查单
@@ -72,4 +82,16 @@ ENGINES_ROOT=/run/media/dpx/57243014-92a3-4d13-9c1d-f9d6f87fc2a2/shuntian/engine
 
 - PostgreSQL 未安装 → auth/profile/personal 链路 503（需总裁决定是否装）。
 - 子平岁运层 판别力不足（69.2%），不作为卖点。
-- 未接外部托管，备份依赖本机 /data/500G（sdc1）。
+- 未接外部托管，备份依赖本机数据盘 sdc1（/run/media/wisdom/500G）。
+
+## 9. 服务运行形态（2026-12-15 起）
+
+| 单元 | 端口 | 绑定 | 依赖 |
+|---|---|---|---|
+| shuntian-gateway.service | 8710 | 127.0.0.1 | 无（唯一 import 引擎的进程） |
+| shuntian-product-a.service | 8711 | 0.0.0.0 | Requires=shuntian-gateway |
+
+- 两单元均 `enabled` + `Restart=always`，重启机器自动恢复；已实测 `kill -9` 主进程后 4 秒内自动拉起。
+- 运行时只有一份：`engines/.venv`，各包 `.venv` 是指向它的软链；`bootstrap-runtime.sh` 可幂等重建。
+- 运维：`journalctl -u shuntian-gateway -f` / `journalctl -u shuntian-product-a -f`。
+- 禁止再用 `setsid` 手工起进程——会与 systemd 抢同一端口导致 A 站 502。
