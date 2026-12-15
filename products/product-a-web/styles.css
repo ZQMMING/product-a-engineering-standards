@@ -153,3 +153,12 @@ html[lang="zh-CN"] .hero-lead,html[lang="zh-TW"] .hero-lead,html[lang="zh-CN"] .
 
 .pillar-card::after{text-transform:none;letter-spacing:.06em;font-size:8.5px;color:#9b8664}
 @media(max-width:560px){.palace-cell b{font-size:14.5px;letter-spacing:0}.palace-cell small{font-size:7px}}
+
+/* Live calculation error state (0.9.0) */
+.live-error{display:flex;align-items:center;justify-content:space-between;gap:14px;background:#f8e9e6;border-left:3px solid var(--red);color:#8b3e38;padding:11px 14px;margin:0 0 16px;font-size:10px;line-height:1.6}
+.live-error[hidden]{display:none}
+.live-error-text{flex:1}
+.live-error-retry{border:1px solid #cfaeaa;background:transparent;color:#8b3e38;font-size:9px;padding:6px 12px;cursor:pointer}
+.live-error-retry:hover{background:#f2d9d5}
+.live-error-retry:disabled{opacity:.5;cursor:default}
+#birthForm.is-busy .form-submit{opacity:.7;cursor:progress}

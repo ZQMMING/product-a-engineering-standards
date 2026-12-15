@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.0 — Calculation failure states
+
+- Failed calculations now surface a persistent inline alert at the top of the chart column with a Retry button that re-submits the same birth data; a transient toast alone was too easy to miss and left stale values unexplained.
+- Gateway outages are reported separately from validation errors: a network-level failure reads “engine gateway unreachable”, a rejected request echoes the backend message plus the reminder that the page still shows the previous result.
+- Submitting disables the submit button and marks the form `aria-busy` while the engine runs, restoring the original label afterwards.
+- Retry, busy-restore and the sample-chart path all go through one `runCalculation` wrapper, so the sample button, the form and `?sample=1` share identical loading and failure behaviour.
+
 ## 0.8.0 — Workspace UI polish
 
 - Replaced the decorative aside quote with a live provenance strip: local civil time, true solar time, time zone, resolved place label and resolver/policy versions, plus engine warnings when present.

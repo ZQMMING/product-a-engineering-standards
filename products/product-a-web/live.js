@@ -40,8 +40,18 @@
     return TEN_GOD_EN[value] || value.replace(/_/g, ' ');
   };
   const labels = () => isZh()
-    ? { calculated: '引擎计算', unavailable: '暂不可用', loading: '计算中…', error: '计算失败', source: '计算来源' }
-    : { calculated: 'ENGINE CALCULATED', unavailable: 'UNAVAILABLE', loading: 'CALCULATING…', error: 'CALCULATION FAILED', source: 'Calculation source' };
+    ? {
+      calculated: '引擎计算', unavailable: '暂不可用', loading: '计算中…', error: '计算失败', source: '计算来源',
+      retry: '重试', gateway: '引擎网关暂不可用，请稍后重试。',
+      failed: '本次计算没有完成，页面显示的仍是上一次的结果。',
+      failedFresh: '本次计算没有完成，下方仍是示例占位数据，不是你的命盘。',
+    }
+    : {
+      calculated: 'ENGINE CALCULATED', unavailable: 'UNAVAILABLE', loading: 'CALCULATING…', error: 'CALCULATION FAILED', source: 'Calculation source',
+      retry: 'Retry', gateway: 'The engine gateway is unreachable. Please try again shortly.',
+      failed: 'This calculation did not finish; the page still shows the previous result.',
+      failedFresh: 'This calculation did not finish; everything below is still sample placeholder data, not your chart.',
+    };
 
   function badge(text, tone) {
     document.querySelectorAll('.sample-tag').forEach((el) => {
@@ -301,10 +311,70 @@
     return session;
   }
 
+  let lastForm = null;
+
+  function ensureErrorBar() {
+    let bar = document.querySelector('#liveError');
+    if (bar) return bar;
+    const host = document.querySelector('#workspace .chart-main') || document.querySelector('.chart-main');
+    if (!host) return null;
+    bar = document.createElement('div');
+    bar.id = 'liveError';
+    bar.className = 'live-error';
+    bar.setAttribute('role', 'alert');
+    bar.hidden = true;
+    bar.innerHTML = '<span class="live-error-text"></span><button type="button" class="live-error-retry"></button>';
+    bar.querySelector('.live-error-retry').addEventListener('click', () => {
+      if (lastForm) runCalculation(lastForm);
+    });
+    host.insertBefore(bar, host.firstChild);
+    return bar;
+  }
+
+  function setBusy(busy) {
+    if (!form) return;
+    const submit = form.querySelector('button[type="submit"]');
+    form.classList.toggle('is-busy', busy);
+    form.setAttribute('aria-busy', busy ? 'true' : 'false');
+    if (submit) {
+      submit.disabled = busy;
+      if (busy) submit.dataset.idleLabel = submit.dataset.idleLabel || submit.textContent;
+      submit.textContent = busy ? labels().loading : (submit.dataset.idleLabel || submit.textContent);
+    }
+  }
+
+  async function runCalculation(target) {
+    if (!target) return null;
+    lastForm = target;
+    const bar = ensureErrorBar();
+    if (bar) bar.hidden = true;
+    setBusy(true);
+    try {
+      const session = await calculate(target);
+      if (bar) bar.hidden = true;
+      return session;
+    } catch (error) {
+      showFailure(error);
+      return null;
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function showFailure(error) {
     badge(labels().error, 'error');
-    const message = error && error.payload && error.payload.message ? error.payload.message : (error.message || 'unknown');
-    if (typeof showToast === 'function') showToast(message);
+    const detail = error && error.payload && error.payload.message ? error.payload.message : (error && error.message ? error.message : 'unknown');
+    const offline = !(error && error.payload);
+    const bar = ensureErrorBar();
+    if (bar) {
+      const context = window.__liveSessionId ? labels().failed : labels().failedFresh;
+      bar.querySelector('.live-error-text').textContent = offline
+        ? `${context} ${labels().gateway}`
+        : `${context} ${detail}`;
+      bar.querySelector('.live-error-retry').textContent = labels().retry;
+      bar.hidden = false;
+    }
+    if (typeof showToast === 'function') showToast(offline ? labels().gateway : detail);
   }
 
   function loadSample() {
@@ -315,7 +385,7 @@
     form.querySelector('#birthTimezone').value = 'Europe/London';
     form.querySelector('#birthSex').value = 'female';
     form.querySelector('#timeAccuracy').value = 'exact';
-    calculate(form).catch(showFailure);
+    runCalculation(form);
   }
 
   function refreshLive() {
@@ -341,9 +411,9 @@
       form.querySelector('#timeAccuracy').value = 'exact';
       if (typeof showView === 'function') showView('workspace', false);
       const chart = new URLSearchParams(location.search).get('chart');
-      calculate(form).then(() => {
-        if (chart && typeof setChart === 'function') setChart(chart);
-      }).catch(showFailure);
+      runCalculation(form).then((session) => {
+        if (session && chart && typeof setChart === 'function') setChart(chart);
+      });
     }
   });
 
@@ -352,7 +422,7 @@
     form.addEventListener('submit', () => {
       // app.js validates synchronously and opens the workspace first.
       setTimeout(() => {
-        calculate(form).catch(showFailure);
+        runCalculation(form);
       }, 0);
     });
   }
