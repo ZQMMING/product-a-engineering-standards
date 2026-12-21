@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.11.0 — Orders, payment placeholder, PDF report & email delivery
+
+- Orders: added SQLite order store (`server/order_store.py`) under `PRODUCT_A_DATA_DIR` (0700 dir / 0600 db), with an explicit state machine (`PENDING_PAYMENT → PAID → GENERATING → VALIDATING → READY → SENDING → DELIVERED`, plus failure states) and history.
+- Payment reserved: `PAYMENT_PROVIDER` unset keeps orders `PENDING_PAYMENT` with `payment.status = NOT_CONFIGURED` and never charges; `PAYMENT_PROVIDER=dev` is a local-only bypass that marks the order `PAID` with provider `dev-prototype` (no real charge). `quotation` stays `TBC` until ADR-001/003 are decided.
+- Report pipeline: `PAID` triggers server-side generation (`report_content.py` → `report_render.py` → `report_pdf.py` via headless Chrome → `report_mail.py` → `report_pipeline.py`). Facts-only model is validated (four pillars, 12 palaces, three hexagrams) before rendering; any failure fails closed to `GENERATION_FAILED`.
+- PDF: A4 print report (cover, calculation basis, BaZi pillars + five-element shares + Da Yun, Zi Wei twelve palaces with English glosses, Heluo three hexagrams with lines 1-at-bottom, scope/limits, provenance). Only `BASIC_VALIDATED` facts are included; interpretation chapters stay `NOT_EVALUABLE` (ADR-008).
+- Email: SMTP delivery of an expiring secure download link (`GET /v1/reports/{id}/download?token=…`, TTL `PRODUCT_A_REPORT_LINK_TTL_HOURS`, default 168h), no attachments and no birth details in the email. When SMTP is not configured the order stays `READY` with `delivery.status = NOT_CONFIGURED`, a preview `.eml` is written to `DATA_DIR/outbox`, and the UI offers direct download plus retry. SMTP failures set `DELIVERY_FAILED` with `POST /v1/orders/{id}/delivery-retry`.
+- API: `POST /v1/orders` (idempotent), `GET /v1/orders/{id}/status` (client-safe: masked email, no birth details, no raw token), `GET /v1/reports/{id}/download`, `POST /v1/orders/{id}/delivery-retry`; unknown `/v1/*` returns JSON 404; access logs redact order/report identifiers; `/v1/capabilities` reports payment and email-delivery status.
+- Frontend: checkout now creates a real order with explicit “what happens next” steps and busy/error states; the order page became a two-column record (status narrative, actions, masked details, progress history) that polls transient states, restores from `sessionStorage` on reload, downloads the PDF, retries delivery, and re-renders on language switch. Sample profiles without confirmed birth details are blocked from ordering.
+- Design pass (per `frontend-design` skill): BaZi tradition tile is now the single ink-black tile in an otherwise quiet strip; generic hover lift/scale removed from cards; honest status copy (engine live, payment not connected); calmer 3-step checkout; new order record styling across desktop and 390px mobile.
+- Tests: `tests/test_order_e2e.py` covers placeholder mode, dev payment + SMTP sink delivery, SMTP-failure → retry → delivered, idempotency, invalid token, and consent/email validation.
+
 ## 0.10.0 — Front-end integration & UX pass
 
 - Zi Wei: the twelve palaces are now placed by their returned earthly branch on the fixed 4×4 grid (centre stays 2×2), instead of a hard-coded cell order; the engine name 仆役 is mapped to the 交友 cell so no cell falls back to placeholder stars.

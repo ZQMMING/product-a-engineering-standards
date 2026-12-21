@@ -341,3 +341,75 @@ body{font-size:16px;line-height:1.65}
   .consent-check span{font-size:11.5px}
   .cycle-item{min-width:96px}
 }
+
+/* ---- v0.11: calmer hover discipline, one dark tradition tile, checkout steps, order record ---- */
+/* Skill note: spend boldness once. Hover lift/zoom on every card reads as templated; keep motion for real state changes. */
+.tradition-card:hover{background:rgba(255,253,250,.55);box-shadow:none;transform:none}
+.tradition-card:hover .tradition-symbol{transform:none;border-color:#d4c6b0}
+.cycle-item:hover{transform:none}
+.report-sheet:hover{transform:rotate(3deg);box-shadow:0 26px 64px rgba(0,0,0,.34)}
+.featured-card{background:var(--ink);color:var(--paper);border-right-color:#2e2820}
+.featured-card:hover{background:var(--ink)}
+.featured-card .tradition-index{color:#c3a97f}
+.featured-card .tradition-symbol{color:#d9bb8a;border-color:rgba(217,187,138,.55)}
+.featured-card:hover .tradition-symbol{border-color:#d9bb8a}
+.featured-card h3{color:#f7f2e8}
+.featured-card p{color:#c9bfae}
+.featured-card .card-link{color:#e6cba0;border-color:rgba(230,203,160,.5)}
+.featured-card .card-link:hover{color:#f6e2c2;border-color:#f6e2c2}
+.tradition-card.featured-card .symbol-bazi{color:#d9bb8a}
+@media(max-width:1100px){.featured-card{grid-column:span 1}}
+
+/* Checkout: what happens next */
+.checkout-steps{list-style:none;margin:0 0 26px;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:18px;max-width:620px}
+.checkout-steps li{display:flex;gap:11px;border-top:1px solid var(--line);padding-top:11px}
+.checkout-steps li>span{font:italic 17px/1 var(--serif);color:#b39b77;flex:0 0 auto}
+.checkout-steps b{display:block;font-size:11.5px;font-weight:600;color:#41372b;letter-spacing:.01em}
+.checkout-steps p{font-size:10.5px;line-height:1.6;color:#83796c;margin:4px 0 0}
+
+/* Order record page */
+.order-page{text-align:left;max-width:none;padding-top:27px}
+.order-layout{display:grid;grid-template-columns:minmax(0,1.02fr) minmax(0,.98fr);gap:64px;align-items:start;max-width:1080px;margin:0 auto}
+.order-page h1{font:400 clamp(40px,4.4vw,58px)/1.03 var(--serif);letter-spacing:-.028em;margin:0 0 18px;max-width:560px}
+.order-page h1 em{color:#a88b63}
+.order-page .report-lead{margin:0 0 22px;max-width:540px;font-size:14px;line-height:1.85;color:#6e675e}
+.order-state-mark{width:58px;height:58px;border-radius:50%;border:1px solid #c9b99f;display:grid;place-items:center;font:22px var(--serif);color:#9d8053;margin-bottom:22px;background:rgba(255,253,250,.65)}
+.order-state-mark[data-tone="working"]{border-color:#c9a76e;color:#a17d47}
+.order-state-mark[data-tone="working"] span{display:inline-block;animation:livePulse 1.2s ease-in-out infinite}
+.order-state-mark[data-tone="ok"]{border-color:#9fb0a3;color:var(--green);background:rgba(82,102,91,.07)}
+.order-state-mark[data-tone="attention"]{border-color:#cdb287;color:#8a6a3b;background:#f3ecdf}
+.order-state-mark[data-tone="failed"]{border-color:#d3aaa4;color:var(--red);background:#f8ebe8}
+.order-callout{margin:0 0 20px;padding:12px 15px;border-left:2px solid var(--gold);background:#efe8dc;color:#5d5140;font-size:11.5px;line-height:1.65;max-width:540px}
+.order-actions{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin:4px 0 18px}
+.order-actions .button{min-height:48px;padding:0 22px;text-decoration:none;gap:0}
+.order-actions .outline-button{min-height:48px;padding:0 20px;justify-content:center}
+.order-actions [hidden]{display:none}
+.order-back-link{background:none;border:0;border-bottom:1px solid #c5b79f;padding:0 0 5px;color:#69583f;font-size:11.5px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center}
+.order-back-link:hover{color:var(--gold)}
+.order-privacy{font-size:10.5px;color:#948a7c;line-height:1.7;max-width:520px;margin:14px 0 0}
+.order-record{background:#ebe5da;padding:27px 27px 23px;border:1px solid #ded4c4;border-top:2px solid var(--ink)}
+.order-record>.eyebrow{margin-bottom:13px;font-size:8.5px}
+.record-list{margin:0;padding:0}
+.record-list>div{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:11px 0;border-bottom:1px solid #d8cebf}
+.record-list dt{font-size:10.5px;letter-spacing:.03em;color:#847663;flex:0 0 auto}
+.record-list dd{margin:0;font-size:12px;font-weight:500;color:#2b241c;text-align:right;overflow-wrap:anywhere}
+#orderRefText{font-size:10.5px;letter-spacing:.02em;font-variant-numeric:tabular-nums}
+.record-history{margin-top:22px}
+.record-history .eyebrow{margin-bottom:9px;font-size:8.5px}
+.record-history ol{list-style:none;margin:0;padding:0}
+.record-history li{display:flex;justify-content:space-between;gap:12px;font-size:10.5px;color:#6b6052;padding:6px 0;border-bottom:1px dashed #d8cebf}
+.record-history li:last-child{border-bottom:0}
+.record-history time{color:#94886f;font-variant-numeric:tabular-nums}
+.record-history b{font-weight:500;color:#3a3127;text-align:right}
+.record-history-empty{color:#94886f}
+@media(max-width:800px){
+  .order-layout{grid-template-columns:1fr;gap:34px}
+  .order-page{padding-top:20px}
+  .checkout-steps{grid-template-columns:1fr;gap:13px}
+}
+@media(max-width:560px){
+  .order-page h1{font-size:38px}
+  .order-record{padding:21px 18px}
+  .record-list dd{font-size:11.5px}
+  .order-actions{gap:12px}
+}

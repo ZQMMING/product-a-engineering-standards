@@ -84,7 +84,7 @@
     });
     if (tone === 'live') {
       const banner = document.querySelector('[data-i18n="demoBanner"]');
-      if (banner) banner.textContent = isZh() ? '交互原型 · 引擎实时数据' : 'INTERACTIVE PROTOTYPE · LIVE ENGINE DATA';
+      if (banner) banner.textContent = isZh() ? '引擎实时计算 · 支付尚未接入' : 'LIVE ENGINE DATA · PAYMENT NOT CONNECTED';
     }
   }
 
@@ -519,7 +519,8 @@
       form.querySelector('#birthTimezone').value = 'Europe/London';
       form.querySelector('#birthSex').value = 'female';
       form.querySelector('#timeAccuracy').value = 'exact';
-      if (typeof showView === 'function') showView('workspace', false);
+      const requestedView = (location.hash || '').slice(1);
+      if (typeof showView === 'function' && (!requestedView || requestedView === 'workspace')) showView('workspace', false);
       const chart = new URLSearchParams(location.search).get('chart');
       runCalculation(form).then((session) => {
         if (session && chart && typeof setChart === 'function') setChart(chart);

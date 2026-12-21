@@ -1,23 +1,31 @@
 """Product A backend (v0).
 
-Owns the A-product business boundary described in 04_后端_接口与数据契约.md:
+Owns the report website business boundary described in 04_后端_接口与数据契约.md:
 
   POST /v1/chart-sessions                 -> chart session (short lived, in-memory)
   GET  /v1/chart-sessions/{id}/bazi
   GET  /v1/chart-sessions/{id}/ziwei
   GET  /v1/chart-sessions/{id}/heluo?year=YYYY
+  POST /v1/orders                         -> create order (payment reserved / placeholder)
+  GET  /v1/orders/{id}/status             -> client-safe order status
+  POST /v1/orders/{id}/delivery-retry     -> retry email delivery (READY / DELIVERY_FAILED)
+  GET  /v1/reports/{id}/download?token=   -> expiring-link PDF download
 
-The backend never calculates charts.  It validates input, mints sessions,
-and proxies the shared engine gateway.  No birth data is written to disk or
-logged.  Sessions expire in 30 minutes.
+The backend never calculates charts.  It validates input, mints sessions, proxies
+the shared engine gateway, and (for a PAID order) orchestrates report facts -> PDF ->
+email delivery.  Chart sessions are in-memory and never logged.  Orders (email +
+birth input needed to regenerate the report) are stored locally in SQLite under
+PRODUCT_A_DATA_DIR with 0700/0600 permissions; logs never include birth data.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
 import secrets
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -26,6 +34,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
+
+import order_store
+import report_mail
+import report_pipeline
 
 GATEWAY_URL = os.environ.get("ENGINE_GATEWAY_URL", "http://127.0.0.1:8710")
 PORT = int(os.environ.get("PRODUCT_A_PORT", "8711"))
@@ -46,7 +58,11 @@ CONTENT_TYPES = {
 }
 SYSTEMS = ("bazi", "ziwei", "heluo")
 _DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 _SESSION_RE = re.compile(r"^/v1/chart-sessions/([A-Za-z0-9_-]{20,})/(bazi|ziwei|heluo)$")
+_ORDER_STATUS_RE = re.compile(r"^/v1/orders/([A-Za-z0-9_-]{8,})/status$")
+_ORDER_RETRY_RE = re.compile(r"^/v1/orders/([A-Za-z0-9_-]{8,})/delivery-retry$")
+_REPORT_DOWNLOAD_RE = re.compile(r"^/v1/reports/([A-Za-z0-9_-]{8,})/download$")
 
 
 class ClientError(Exception):
@@ -135,6 +151,40 @@ def _gateway_payload(payload: dict) -> dict:
     }
 
 
+def _validate_order_payload(payload: Any, header_key: str | None) -> dict:
+    if not isinstance(payload, dict):
+        raise ClientError("invalid_body", "body must be a JSON object", 400)
+    year = payload.get("report_year", payload.get("year"))
+    check_birth = {"birth_details": payload.get("birth_details"), "gender": payload.get("gender"), "year": year}
+    _validate_session_payload(check_birth)
+    email = payload.get("email")
+    if not isinstance(email, str) or len(email) > 254 or not _EMAIL_RE.match(email.strip()):
+        raise ClientError("invalid_email", "a valid email address is required", field="email")
+    email = email.strip()
+    locale = payload.get("locale") if payload.get("locale") in ("en", "zh-Hans", "zh-Hant") else "en"
+    consents = payload.get("consents")
+    if not (isinstance(consents, dict) and consents.get("email") is True and consents.get("terms") is True):
+        raise ClientError("consent_required", "both email and terms confirmations are required", field="consents")
+    birth = payload["birth_details"]
+    clean_birth = {
+        "date": birth["date"], "time": birth.get("time") if birth.get("time_accuracy", "exact") != "unknown" else None,
+        "time_accuracy": birth.get("time_accuracy", "exact"), "location": birth.get("location"),
+        "timezone": birth.get("timezone"), "calendar": "solar",
+    }
+    if birth.get("latitude") is not None and birth.get("longitude") is not None:
+        clean_birth["latitude"] = birth["latitude"]
+        clean_birth["longitude"] = birth["longitude"]
+    key = (header_key or payload.get("idempotency_key") or "").strip()[:120]
+    if not key:
+        basis = json.dumps({"email": email.lower(), "birth": clean_birth, "gender": payload["gender"],
+                            "year": year or time.localtime().tm_year, "locale": locale}, sort_keys=True)
+        key = "auto_" + hashlib.sha256(basis.encode("utf-8")).hexdigest()[:40]
+    return {
+        "email": email, "locale": locale, "report_year": int(year or time.localtime().tm_year),
+        "birth_details": clean_birth, "gender": payload["gender"], "idempotency_key": key,
+    }
+
+
 class SessionStore:
     def __init__(self) -> None:
         self._items: dict[str, dict] = {}
@@ -171,10 +221,19 @@ class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
     def log_message(self, fmt: str, *args: Any) -> None:
+        raw_path = urlparse(self.path).path
+        if raw_path.startswith("/v1/chart-sessions/"):
+            logged_path = "/v1/chart-sessions"
+        elif raw_path.startswith("/v1/orders/"):
+            logged_path = re.sub(r"/v1/orders/[^/]+", "/v1/orders/{id}", raw_path)
+        elif raw_path.startswith("/v1/reports/"):
+            logged_path = re.sub(r"/v1/reports/[^/]+", "/v1/reports/{id}", raw_path)
+        else:
+            logged_path = raw_path
         print(json.dumps({
             "ts": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
             "method": self.command,
-            "path": urlparse(self.path).path.split("/v1/chart-sessions/")[0] + ("/v1/chart-sessions" if "/v1/chart-sessions/" in self.path else ""),
+            "path": logged_path,
             "status": args[1] if len(args) > 1 else None,
         }), flush=True)
 
@@ -234,7 +293,44 @@ class Handler(BaseHTTPRequestHandler):
                 "systems": {name: {"availability": "AVAILABLE", "release": "BASIC_VALIDATED"} for name in SYSTEMS},
                 "calendar": ["solar"],
                 "year_range": [1900, 2100],
+                "payment": {"provider": order_store.provider_mode(), "status": "NOT_CONFIGURED" if order_store.provider_mode() == "unconfigured" else "DEV_BYPASS"},
+                "email_delivery": {"configured": report_mail.smtp_config() is not None},
             }, correlation_id)
+            return
+        status_match = _ORDER_STATUS_RE.match(path)
+        if status_match:
+            order = order_store.get_order(status_match.group(1))
+            if not order:
+                self._json(404, ClientError("order_not_found", "order not found", 404).body(correlation_id), correlation_id)
+                return
+            self._json(200, order_store.public_status(order), correlation_id)
+            return
+        download_match = _REPORT_DOWNLOAD_RE.match(path)
+        if download_match:
+            order_id = download_match.group(1)
+            token = parse_qs(parsed.query).get("token", [""])[0]
+            pdf_path, reason = report_pipeline.report_file_for_download(order_id, token)
+            if not pdf_path:
+                http_status = {"order_not_found": 404, "report_file_missing": 404, "invalid_token": 403,
+                               "link_expired": 410, "report_not_ready": 409}.get(reason, 400)
+                messages = {
+                    "order_not_found": "order not found", "report_file_missing": "report file is no longer available",
+                    "invalid_token": "download token is invalid", "link_expired": "download link has expired",
+                    "report_not_ready": "report is not ready for download yet",
+                }
+                self._json(http_status, ClientError(reason, messages.get(reason, reason), http_status).body(correlation_id), correlation_id)
+                return
+            order = order_store.get_order(order_id) or {}
+            filename = f"LIORIN-annual-chart-{order.get('report_year', 'report')}.pdf"
+            data = pdf_path.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/pdf")
+            self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.end_headers()
+            self.wfile.write(data)
             return
         match = _SESSION_RE.match(path)
         if match:
@@ -260,31 +356,60 @@ class Handler(BaseHTTPRequestHandler):
                     item["payload"]["year"] = requested
             self._json(200, {"availability": chart.get("availability"), "engine_result": chart, "session_id": sid}, correlation_id)
             return
+        if path.startswith("/v1/"):
+            self._json(404, ClientError("not_found", "unknown path", 404).body(correlation_id), correlation_id)
+            return
         self._serve_static(path)
 
     def do_POST(self) -> None:  # noqa: N802
         correlation_id = uuid.uuid4().hex
         try:
-            if urlparse(self.path).path != "/v1/chart-sessions":
-                raise ClientError("not_found", "unknown path", 404)
-            payload = _validate_session_payload(self._read_json())
-            gateway_payload = _gateway_payload(payload)
-            chart = _gateway_call("/v1/compute/chart", gateway_payload)
-            sid = SESSIONS.create(chart, gateway_payload)
-            capability_matrix = {
-                name: {
-                    "availability": chart["systems"].get(name, {}).get("availability", "UNAVAILABLE"),
-                    "release": "BASIC_VALIDATED",
+            path = urlparse(self.path).path
+            if path == "/v1/chart-sessions":
+                payload = _validate_session_payload(self._read_json())
+                gateway_payload = _gateway_payload(payload)
+                chart = _gateway_call("/v1/compute/chart", gateway_payload)
+                sid = SESSIONS.create(chart, gateway_payload)
+                capability_matrix = {
+                    name: {
+                        "availability": chart["systems"].get(name, {}).get("availability", "UNAVAILABLE"),
+                        "release": "BASIC_VALIDATED",
+                    }
+                    for name in SYSTEMS
                 }
-                for name in SYSTEMS
-            }
-            self._json(200, {
-                "session_id": sid,
-                "canonical_input": chart["canonical_input"],
-                "capability_matrix": capability_matrix,
-                "warnings": chart["canonical_input"].get("warnings", []),
-                "provenance": chart.get("provenance", {}),
-            }, correlation_id)
+                self._json(200, {
+                    "session_id": sid,
+                    "canonical_input": chart["canonical_input"],
+                    "capability_matrix": capability_matrix,
+                    "warnings": chart["canonical_input"].get("warnings", []),
+                    "provenance": chart.get("provenance", {}),
+                }, correlation_id)
+                return
+            if path == "/v1/orders":
+                payload = _validate_order_payload(self._read_json(), self.headers.get("Idempotency-Key"))
+                order, created = order_store.create_order(
+                    email=payload["email"], locale=payload["locale"], report_year=payload["report_year"],
+                    birth_details=payload["birth_details"], gender=payload["gender"],
+                    idempotency_key=payload["idempotency_key"],
+                )
+                if order["state"] == "PAID":
+                    threading.Thread(target=report_pipeline.process_paid_order,
+                                     args=(order["order_id"],), daemon=True).start()
+                self._json(201 if created else 200, order_store.public_status(order), correlation_id)
+                return
+            retry_match = _ORDER_RETRY_RE.match(path)
+            if retry_match:
+                order_id = retry_match.group(1)
+                order = order_store.get_order(order_id)
+                if not order:
+                    raise ClientError("order_not_found", "order not found", 404)
+                if order["state"] not in ("READY", "DELIVERY_FAILED"):
+                    raise ClientError("delivery_not_retryable", f"order state {order['state']} cannot retry delivery", 409)
+                report_pipeline.attempt_delivery(order_id)
+                refreshed = order_store.get_order(order_id)
+                self._json(200, order_store.public_status(refreshed), correlation_id)
+                return
+            raise ClientError("not_found", "unknown path", 404)
         except ClientError as exc:
             self._json(exc.status, exc.body(correlation_id), correlation_id)
         except Exception as exc:  # fail closed
@@ -304,8 +429,13 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main() -> None:
+    order_store.init()
     server = ThreadingHTTPServer((HOST, PORT), Handler)
-    print(json.dumps({"event": "started", "host": HOST, "port": PORT, "gateway": GATEWAY_URL, "web_root": str(WEB_ROOT)}), flush=True)
+    print(json.dumps({
+        "event": "started", "host": HOST, "port": PORT, "gateway": GATEWAY_URL, "web_root": str(WEB_ROOT),
+        "data_dir": str(order_store.data_dir()), "payment_provider": order_store.provider_mode(),
+        "smtp_configured": report_mail.smtp_config() is not None,
+    }), flush=True)
     try:
         server.serve_forever()
     finally:
