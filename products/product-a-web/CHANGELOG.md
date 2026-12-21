@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.10.0 — Front-end integration & UX pass
+
+- Zi Wei: the twelve palaces are now placed by their returned earthly branch on the fixed 4×4 grid (centre stays 2×2), instead of a hard-coded cell order; the engine name 仆役 is mapped to the 交友 cell so no cell falls back to placeholder stars.
+- Zi Wei detail: guarded missing minor stars, English parentheses for brightness, aria-labels on palace cells.
+- BaZi: Da Yun chips render the full series with start/end year and start age from the engine; the chip covering the selected year is highlighted, clicks work after every re-render (delegated handler, aria-pressed), and pillar detail titles are localised.
+- Heluo: line order fixed to the I Ching convention (line 1 at bottom, line 6 at top); added Yuan Tang and Heaven/Earth numbers fact rows from the API; localised upper/lower phrasing in ZH.
+- Reliability: invalid form submissions no longer trigger a calculation request; “Prefer not to specify” sex is caught inline before calling the engine; stale responses cannot overwrite newer ones; partial availability is surfaced instead of a false “calculated” badge; language switches keep live charts and details intact; year switches re-fetch the annual hexagram, report errors instead of swallowing them, and re-sync the cycle highlight.
+- A11y & UX: skip link, polite live status chip, busy state on the chart area, 44px-friendly controls, consistent focus outlines, better contrast/legibility scale across all pages (body 16px, no 7–8px functional copy on desktop), mobile overrides preserved.
+- Branding text in the demo bar/footer no longer says “Product A”; `?lang=<locale>` and `?sample=1` QA entry points documented.
+
 ## 0.9.0 — Calculation failure states
 
 - Failed calculations now surface a persistent inline alert at the top of the chart column with a Retry button that re-submits the same birth data; a transient toast alone was too easy to miss and left stale values unexplained.

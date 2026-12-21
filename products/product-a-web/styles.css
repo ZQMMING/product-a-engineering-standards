@@ -162,3 +162,182 @@ html[lang="zh-CN"] .hero-lead,html[lang="zh-TW"] .hero-lead,html[lang="zh-CN"] .
 .live-error-retry:hover{background:#f2d9d5}
 .live-error-retry:disabled{opacity:.5;cursor:default}
 #birthForm.is-busy .form-submit{opacity:.7;cursor:progress}
+
+/* ---- 2026-12 UI quality pass: legibility, states, a11y (overrides above where same selector) ---- */
+/* I Ching convention: line 1 sits at the bottom, line 6 at the top (DOM order is 6..1). */
+.hex-lines{flex-direction:column}
+.glance-row b{max-width:none;white-space:normal;line-height:1.35}
+.skip-link{position:absolute;left:12px;top:-52px;z-index:200;background:var(--ink);color:var(--paper);padding:10px 16px;font-size:13px;border-radius:0 0 8px 8px;transition:top .18s}
+.skip-link:focus{top:0;outline:2px solid var(--gold);outline-offset:2px}
+html{scroll-padding-top:86px}
+body{font-size:16px;line-height:1.65}
+.demo-bar{height:30px;font-size:10px;letter-spacing:.13em}
+.demo-bar-right{font-size:9px}
+.top-nav a,.footer-links a{font-size:13px}
+.language-picker select{font-size:12px;padding-right:22px}
+.button{font-size:12.5px}
+.button-small{font-size:11.5px}
+.text-link{font-size:12.5px}
+.eyebrow{font-size:11px;letter-spacing:.16em}
+.hero-lead{font-size:17px;line-height:1.8}
+.hero-note{font-size:11px}
+.trust-number{font-size:18px}
+.trust-strip b{font-size:13px}
+.trust-strip small{font-size:11.5px}
+.section-intro{font-size:15px;line-height:1.8}
+.tradition-index{font-size:10px}
+.tradition-card h3{font-size:21px}
+.tradition-card p{font-size:13px;line-height:1.75}
+.card-link{font-size:11.5px}
+.card-footnote{font-size:10px}
+.annual-copy>p:not(.eyebrow){font-size:15px}
+.method-right>p{font-size:15.5px}
+.method-points b{font-size:13.5px}
+.site-footer>p{font-size:11px}
+.footer-copy{font-size:10px}
+.back-link{font-size:12px}
+.step-label{font-size:10px}
+.form-intro>p:not(.eyebrow){font-size:15.5px}
+.form-note p{font-size:12px}
+.form-heading{font-size:11px}
+.form-heading span+span{font-size:9.5px}
+.field>span{font-size:12.5px}
+.field input,.field select{font-size:14px}
+.field-hint{font-size:11.5px;line-height:1.5}
+.remember-option b{font-size:12.5px}
+.remember-option small{font-size:11px}
+.form-disclaimer{font-size:10.5px;line-height:1.65}
+.form-error{font-size:12px}
+.sample-chart-link{font-size:11.5px}
+.workspace-person b{font-size:12px}
+.workspace-person small{font-size:11px}
+.sample-tag{font-size:9px;letter-spacing:.1em;padding:5px 8px}
+.system-nav b{font-size:18px}
+.system-nav small{font-size:10.5px}
+.system-index{font-size:13px}
+.workspace-side-note p{font-size:10.5px}
+.outline-button{font-size:11.5px;min-height:46px}
+.chart-heading h1{font-size:42px}
+.chart-heading .muted{font-size:12.5px;line-height:1.65}
+.chart-section-top{font-size:10.5px}
+.chart-section-top span+span{font-size:10px}
+.pillar-card small{font-size:10px}
+.pillar-card span{font-size:13px}
+.pillar-card i{font-size:11px}
+.pillar-card::after{font-size:10px;letter-spacing:.05em;bottom:13px}
+.detail-card-label{font-size:9.5px}
+.detail-card h3{font-size:21px}
+.detail-card p{font-size:12px;line-height:1.7}
+.detail-chips span{font-size:10.5px;padding:6px 9px}
+.mini-heading h3{font-size:22px}
+.mini-heading span{font-size:10px}
+.element-bars span{font-size:12px}
+.element-bars small{font-size:11px}
+.cycle-item{min-width:104px;padding:11px 12px}
+.cycle-item small{font-size:10px}
+.cycle-item span{font-size:10.5px;color:#7c7060}
+.cycle-item em{font-style:normal;font-size:10px;color:#93856f;line-height:1.35}
+.aside-card .eyebrow{font-size:9.5px}
+.aside-card>small{font-size:10.5px}
+.glance-row{font-size:11.5px;padding:9px 0}
+.aside-quote p{font-size:16px}
+.palace-cell small{font-size:11px}
+.palace-cell b{font-size:22px}
+.palace-cell span{font-size:10px}
+.palace-cell em{font-size:10px}
+.palace-center span{font-size:19px}
+.palace-center small,.palace-center i{font-size:9.5px}
+.palace-detail h3{font-size:20px}
+.palace-detail p{font-size:12px;line-height:1.7}
+.heluo-switcher button{font-size:11.5px;padding:10px 14px}
+.hexagram-head{font-size:9.5px}
+.hexagram-name p{font-size:11px}
+.hex-line span{font-size:10px}
+.hex-footnote{font-size:10px}
+.hex-detail h3{font-size:23px}
+.hex-detail p{font-size:12px;line-height:1.75}
+.hex-facts span{font-size:10px}
+.hex-facts b{font-size:14px}
+.hex-seq-row span{font-size:10px;min-width:78px}
+.hex-seq-row em{font-size:10px}
+.source-mini{font-size:9.5px}
+.source-mini b{font-size:10px}
+.heluo-visual-band .eyebrow{font-size:9px}
+.heluo-visual-band p:last-child{font-size:10.5px}
+.source-note-head b{font-size:10.5px}
+.source-note-head span{font-size:9.5px}
+.source-grid span{font-size:9.5px}
+.source-grid b{font-size:13px}
+.source-warning{font-size:11px}
+.report-lead{font-size:15px}
+.report-year-box>span{font-size:10px}
+.report-year-box small{font-size:10.5px}
+.scope-heading h2{font-size:26px}
+.scope-heading span{font-size:9.5px}
+.scope-row h3{font-size:20px}
+.scope-row p{font-size:12px;line-height:1.7}
+.scope-state{font-size:9.5px}
+.report-principle p{font-size:12px}
+.purchase-top>.eyebrow{font-size:10px}
+.purchase-top>h3{font-size:19px}
+.purchase-top li{font-size:12px;line-height:1.55}
+.price-line{font-size:11.5px}
+.price-line b{font-size:12.5px}
+.purchase-bottom>small{font-size:10px}
+.consent-check span{font-size:12px}
+.summary-product b{font-size:19px}
+.summary-product small{font-size:10.5px}
+.summary-row,.summary-total{font-size:11.5px}
+.summary-total b{font-size:13px}
+.summary-note p{font-size:10.5px}
+.order-status-card span{font-size:9.5px}
+.order-status-card b{font-size:11.5px}
+.methodology-list p{font-size:13px}
+.live-error{font-size:12px}
+.live-error-retry{font-size:11px;min-height:34px;padding:6px 14px;border-radius:6px}
+/* live status chip (loading / errors) */
+.live-status{font-size:10.5px;letter-spacing:.08em;color:#7c6a50;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.live-status[hidden]{display:none}
+.live-status[data-tone="loading"]::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--gold);animation:livePulse 1s ease-in-out infinite}
+.live-status[data-tone="error"]{color:var(--red)}
+@keyframes livePulse{0%,100%{opacity:.35;transform:scale(.85)}50%{opacity:1;transform:scale(1.1)}}
+.chart-main.is-calculating{pointer-events:none}
+.chart-main.is-calculating .pillar-card,
+.chart-main.is-calculating .palace-cell,
+.chart-main.is-calculating .hexagram-card,
+.chart-main.is-calculating .element-bars,
+.chart-main.is-calculating .cycle-timeline{opacity:.5;filter:saturate(.85);transition:opacity .18s}
+@media(max-width:800px){
+  .live-status{display:none}
+}
+@media(max-width:560px){
+  body{font-size:15.5px}
+  .eyebrow{font-size:10px}
+  .hero h1{font-size:46px}
+  .pillar-card strong{font-size:34px}
+  .pillar-card small{font-size:9px}
+  .pillar-card span{font-size:11px}
+  .pillar-card i{font-size:9.5px}
+  .pillar-card::after{font-size:9px;bottom:10px}
+  .palace-cell b{font-size:15px;letter-spacing:0}
+  .palace-cell small{font-size:9.5px}
+  .palace-cell span{font-size:8px}
+  .palace-cell em{font-size:8px}
+  .workspace-person b{font-size:10px}
+  .workspace-person small{font-size:9px}
+  .sample-tag{font-size:8px;padding:4px 6px}
+  .system-nav b{font-size:14.5px}
+  .system-nav small{font-size:8.5px}
+  .chart-heading h1{font-size:34px}
+  .chart-heading .muted{font-size:11.5px}
+  .detail-card h3{font-size:19px}
+  .detail-card p{font-size:11px}
+  .field>span{font-size:12px}
+  .field input,.field select{font-size:13px}
+  .form-disclaimer{font-size:10px}
+  .step-label{font-size:8.5px}
+  .scope-row p{font-size:11px}
+  .scope-state{font-size:9px}
+  .consent-check span{font-size:11.5px}
+  .cycle-item{min-width:96px}
+}
