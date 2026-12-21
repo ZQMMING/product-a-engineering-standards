@@ -1,0 +1,6 @@
+# Preserve source SVGs byte-for-byte (hash-checked in products/product-a-web tests).
+*.svg -text
+*.png binary
+*.jpg binary
+*.woff binary
+*.woff2 binary
